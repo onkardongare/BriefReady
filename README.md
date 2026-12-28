@@ -2,7 +2,7 @@
 
 Turn a vague client request into an evidence-backed, editable project brief. BriefReady is an interactive requirements workspace for freelancers, project teams and small businesses, built for HackTheFuture by Human AI.
 
-[Open the live web app](https://onkardongare.github.io/BriefReady/?release=0.2.0) · [Demo guide](docs/ROUND2-DEMO.md)
+[Open the live web app](https://onkardongare.github.io/BriefReady/?release=0.2.1) · [Demo guide](docs/ROUND2-DEMO.md)
 
 ## What it does
 
