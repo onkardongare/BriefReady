@@ -21,6 +21,7 @@ jobs:
               assert len(z.namelist()) == len(expected) and set(z.namelist()) == expected
               assert z.testzip() is None
               for name in sorted(expected):
+                  if name.startswith('.github/workflows/'): continue
                   dest = Path(name)
                   dest.parent.mkdir(parents=True, exist_ok=True)
                   dest.write_bytes(z.read(name))
@@ -28,7 +29,7 @@ jobs:
           node --test tests/*.test.js
           node --check app.js
           node --check engine.js
-          git add .nojekyll README.md app.js engine.js index.html package.json styles.css tests/browser_smoke.py tests/engine.test.js .github/workflows/ci.yml
+          git add .nojekyll README.md app.js engine.js index.html package.json styles.css tests/browser_smoke.py tests/engine.test.js
           git rm source-import.zip
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
