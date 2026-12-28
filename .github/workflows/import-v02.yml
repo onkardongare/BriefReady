@@ -1,0 +1,45 @@
+name: Import reviewed BriefReady v0.2 source
+on:
+  workflow_dispatch:
+    inputs:
+      archive_sha256:
+        description: SHA256 of the reviewed source archive
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and import exact source-only archive
+        env:
+          EXPECTED_SHA: ${{ inputs.archive_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, re, zipfile
+          from pathlib import Path
+          p = Path('source-import-v02.zip')
+          sha = os.environ['EXPECTED_SHA']
+          assert re.fullmatch('[0-9a-f]{64}', sha)
+          assert hashlib.sha256(p.read_bytes()).hexdigest() == sha
+          expected = {'.dockerignore','.gitignore','.nojekyll','Dockerfile','README.md','app.js','backend/README.md','backend/__init__.py','backend/bridge.mjs','backend/main.py','backend/requirements-dev.txt','backend/requirements.txt','backend/tests/test_api.py','docs/ROUND2-DEMO.md','engine.js','index.html','package.json','render.yaml','styles.css','tests/browser_smoke.py','tests/engine.test.js'}
+          with zipfile.ZipFile(p) as z:
+              assert len(z.namelist()) == len(expected) and set(z.namelist()) == expected
+              assert z.testzip() is None
+              for name in sorted(expected):
+                  dest = Path(name)
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(z.read(name))
+          PY
+          node --test tests/engine.test.js
+          node --check app.js
+          node --check engine.js
+          git add .dockerignore .gitignore .nojekyll Dockerfile README.md app.js backend/README.md backend/__init__.py backend/bridge.mjs backend/main.py backend/requirements-dev.txt backend/requirements.txt backend/tests/test_api.py docs/ROUND2-DEMO.md engine.js index.html package.json render.yaml styles.css tests/browser_smoke.py tests/engine.test.js
+          git rm source-import-v02.zip
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'feat: guided clarifications and Render-ready FastAPI backend'
+          git push origin HEAD:main
