@@ -23,18 +23,36 @@ const rules = [
   ['deadline','Explicit deadline',/\b(?:by\s+\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})\b/gi],
   ['deadline','Relative deadline',/\b(?:in\s+\d+\s+(?:days?|weeks?|months?)|(?:by\s+)?next\s+(?:week|month|year)|(?:by\s+)?tomorrow|ASAP|as\s+soon\s+as\s+possible|urgent(?:ly)?|soon)\b/gi],
   ['design','Design preference',/\b(?:modern|clean|professional|beautiful|minimalist|user[- ]friendly|easy\s+to\s+use|intuitive|attractive|sleek)\b/gi],
+  ['performance','Performance preference',/\b(?:fast|responsive|high[- ]performance|scalable|quick[- ]loading|low[- ]latency)\b/gi],
   ['security','Security preference',/\b(?:secure|safe|privacy[- ]friendly|GDPR[- ]compliant|HIPAA[- ]compliant)\b/gi],
   ['budget','Budget preference',/\b(?:affordable|cheap|low[- ]cost|reasonable\s+budget|budget[- ]friendly)\b/gi],
 ];
-const uncertain = new Set(['Relative deadline','Design preference','Security preference','Budget preference']);
-const reason = {scope:'Project type explicitly stated',feature:'Feature explicitly mentioned',content:'Responsibility explicitly mentioned',budget:'Amount stated in the request',deadline:'Date stated in the request',design:'Subjective preference needs examples',security:'Security requirements are not specific'};
+const uncertain = new Set(['Relative deadline','Design preference','Security preference','Budget preference','Performance preference']);
+const reason = {scope:'Project type explicitly stated',feature:'Feature explicitly mentioned',content:'Responsibility explicitly mentioned',budget:'Amount stated in the request',deadline:'Date stated in the request',design:'Subjective preference needs examples',security:'Security requirements are not specific',performance:'Performance targets are not specific'};
 function quoteMatches(source, regex) {
   return Array.from(source.matchAll(regex), m=>({quote:m[0],start:m.index,end:m.index+m[0].length}));
 }
-function isConditional(source, start) {
-  const boundary = Math.max(source.lastIndexOf('.', start-1),source.lastIndexOf(';', start-1),source.lastIndexOf('\n',start-1),source.lastIndexOf('!',start-1),source.lastIndexOf('?',start-1));
-  const preceding=source.slice(boundary+1,start);
-  return /\b(?:maybe|might|possibly|optional(?:ly)?|if possible|not|no need for|without|don't need|do not need|avoid|would like to consider)\b/i.test(preceding);
+// Inspect nearby clause boundaries, not the whole request. A negative
+// or conditional mention is never promoted into a confirmed deliverable.
+function qualifier(source, q) {
+  const prefix = source.slice(Math.max(0, q.start - 110),q.start);
+  const suffix = source.slice(q.end, Math.min(source.length,q.end+100));
+  const left=prefix.split(/[.!?;\n]|\b(?:but|however|instead|yet)\b/gi).at(-1);
+  const right=suffix.split(/[.!?;\n,]|\b(?:but|however|instead|yet)\b/gi)[0];
+  // Direct exclusions and uncertainty. Limit contextual words and do not
+  // carry negation over a new clause or contrastive conjunction.
+  const direct=left.match(/\b(?:no(?:\s+need\s+for)?|without|not(?:\s+requiring)?|exclude|excluding|omit|skip|avoid|remove|do\s+not\s+(?:need|want|include|require|add)|don't\s+(?:need|want|include|require|add)|doesn't\s+(?:need|want|include|require)|must\s+not\s+(?:include|have|use)|out\s+of\s+scope\s*:?|maybe|might(?:\s+need)?|possibly|optional(?:ly)?|if\s+possible|would\s+like\s+to\s+consider|not\s+sure\s+(?:about|if\s+we\s+need))\s*(?:the|a|an|any|new|existing|additional)?\s*$/i);
+  const after=right.match(/^\s*(?:(?:is|are|was|were|will\s+be|should\s+be)\s+)?(?:not\s+(?:needed|required|included|necessary|wanted|in\s+scope)|out\s+of\s+scope|excluded|optional|if\s+possible|not\s+for\s+now|isn't\s+(?:needed|required|necessary)|aren't\s+(?:needed|required|necessary))\b/i);
+  // For a short coordinated list, retain its prior qualifier, but stop at
+  // clearly positive verbs or a contrasting clause rather than assuming all
+  // remaining sentence text is negated.
+  const inherited= !direct && left.match(/\b(?:no|without|exclude|excluding|omit|skip|avoid|do\s+not\s+include|don't\s+need|maybe|possibly)\s+([^,;.!?\n]{1,50}?)\s+(?:and|or|nor)\s*$/i);
+  const safeInherited=inherited&&!/\b(?:need|want|require|include|add|build|provide)\b/i.test(inherited[1]);
+  if(!direct&&!after&&!safeInherited)return null;
+  const before=direct||safeInherited&&inherited;
+  const start=before?q.start-before[0].length:q.start;
+  const end=after?q.end+after[0].length:q.end;
+  return {quote:source.slice(start,end),start,end};
 }
 function makeItem(id,category,label,status,quotes,text,why) {return {id,category,label,status,quotes,text,why};}
 function missing(id,category,label,question,priority) {return {...makeItem(id,category,label,'missing',[],label,'Not explicitly stated or recognized in the supplied request'),question,priority};}
@@ -43,6 +61,7 @@ function questionFor(item) {
   if(item.category==='budget')return ['P1','What is the maximum budget and does it include hosting, maintenance or taxes?'];
   if(item.category==='security')return ['P1','Which users can access the system, and what data protection and security requirements must be met?'];
   if(item.category==='design')return ['P2','Can you share two design references and describe what you like about them?'];
+  if(item.category==='performance')return ['P1','What measurable performance targets and expected traffic should the project meet?'];
   return ['P1', 'Is '+item.text.replace(/[.!?]+$/,'')+' required, optional or out of scope?'];
 }
 export function analyze(raw) {
@@ -53,9 +72,9 @@ export function analyze(raw) {
   for(const [cat,label,regex] of rules){
     for(const q of quoteMatches(raw,regex)) {
       if(items.some(x=>x.category===cat&&x.quotes.some(y=>y.start===q.start&&y.end===q.end)))continue;
-      const conditional=isConditional(raw,q.start);
-      const vague=conditional||uncertain.has(label);
-      items.push(makeItem(id(),cat,label,vague?'unclear':'confirmed',[q],q.quote,conditional?'Possible negation or conditional wording; confirm intent':vague?({deadline:'Relative timing; confirm the calendar date',budget:'No concrete budget ceiling',design:'Subjective preference needs examples',security:'Security controls are unspecified'}[cat]||'Needs clarification'):reason[cat]||'Direct textual evidence'));
+      const conditional=qualifier(raw,q);
+      const vague=Boolean(conditional)||uncertain.has(label);
+      items.push(makeItem(id(),cat,label,vague?'unclear':'confirmed',[conditional||q],q.quote,conditional?'Negative, exclusionary or conditional wording; confirm if this is out of scope':vague?({deadline:'Relative timing; confirm the calendar date',budget:'No concrete budget ceiling',design:'Subjective preference needs examples',security:'Security controls are unspecified',performance:'No measurable performance target or load specified'}[cat]||'Needs clarification'):reason[cat]||'Direct textual evidence'));
     }
   }
   for(const cat of ['budget','deadline']) {
@@ -64,8 +83,15 @@ export function analyze(raw) {
       for(const c of candidates){c.status='unclear';c.why='Multiple different '+cat+' mentions; verify which is authoritative.';}
     }
   }
-  const seen=new Set();
-  const unique=items.filter(x=>{const key=x.category+'|'+x.text.toLowerCase();if(seen.has(key))return false;seen.add(key);return true;});
+  const deduplicated=new Map();
+  for(const item of items){
+    const key=item.category+'|'+item.text.toLowerCase();
+    if(!deduplicated.has(key)){deduplicated.set(key,item);continue;}
+    const previous=deduplicated.get(key);
+    previous.quotes.push(...item.quotes);
+    if(previous.status!==item.status){previous.status='unclear';previous.why='Conflicting positive and negative or conditional mentions; clarify scope.';}
+  }
+  const unique=[...deduplicated.values()];
   const has=(cat)=>unique.some(i=>i.category===cat);
   const web=/\b(?:website|landing page|online store|web app)\b/i.test(raw);
   const clinic=/\b(?:clinic|patients?|medical|healthcare|appointment)\b/i.test(raw);
