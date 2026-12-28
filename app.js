@@ -1,4 +1,4 @@
-import {analyze,formatBrief,validateEvidence,EXAMPLES,MAX_REQUEST} from './engine.js';
+import {analyze,formatBrief,validateEvidence,EXAMPLES,MAX_REQUEST} from './engine.js?v=0.1.1';
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 let result=null, filter='all',selected=null, toastTimer;

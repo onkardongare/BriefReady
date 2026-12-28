@@ -4,6 +4,8 @@
 
 BriefReady turns an ambiguous client message into a structured requirements review. A user can paste a request or choose a sample, inspect exact source quotes and status groups, review priority questions, and edit or copy a draft project brief.
 
+[Open the live prototype](https://onkardongare.github.io/BriefReady/)
+
 ## Run
 
 No dependencies, API keys, account or server-side storage. Uses standard browser ES modules; serve the folder over HTTP rather than opening a file URL.
