@@ -10,3 +10,37 @@ test('empty, whitespace and huge requests rejected',()=>{assert.throws(()=>analy
 test('preserve exact whitespace and source offsets; treats markup as data',()=>{let s='  Need a website. <script>alert(1)</script>\n Budget ₹1,000.  ';let r=analyze(s);assert.equal(r.source,s);assert.ok(validateEvidence(r));assert.ok(formatBrief(r).includes('₹1,000'));});
 test('questions unique and prioritized; only work goes to checklist',()=>{let r=analyze(EXAMPLES[0].text);assert.equal(new Set(r.questions.map(x=>x.text)).size,r.questions.length);assert.deepEqual(r.questions.map(x=>x.priority),r.questions.map(x=>x.priority).sort());assert.ok(!r.deliverables.some(i=>i.text.includes('₹')));});
 test('manual review support for requests with no recognized features',()=>{let r=analyze('Something different please');assert.ok(r.items.some(x=>x.label==='Project type and goal'&&x.status==='missing'));assert.equal(r.deliverables.length,0);assert.ok(validateEvidence(r));});
+test('reviewed live request: no payment gateway is excluded and fast is subjective',()=>{
+ const r=analyze('We need a website with a contact form and online booking. Budget INR 35,000. No payment gateway. It should be fast.');
+ for(const v of ['website','contact form','online booking'])assert.ok(r.deliverables.some(i=>i.text===v),v);
+ const payment=r.items.find(i=>i.text==='payment gateway');
+ assert.equal(payment.status,'unclear');assert.equal(payment.quotes[0].quote,'No payment gateway');
+ assert.ok(!r.deliverables.some(i=>i.text==='payment gateway'));
+ assert.ok(r.items.some(i=>i.text==='fast'&&i.category==='performance'&&i.status==='unclear'));
+ assert.ok(r.items.some(i=>i.text==='INR 35,000'&&i.status==='confirmed'));
+ assert.ok(validateEvidence(r));
+});
+test('direct and post-match exclusions preserve exact qualifier evidence',()=>{
+ for(const s of ['Exclude payment gateway.','Payment gateway is not needed.','Payment gateway out of scope.','Payment gateway isn\'t required.','Do not include payment gateway.','No need for a payment gateway.','Without payment gateway.']){
+   const r=analyze(s);const item=r.items.find(i=>i.label==='Payments');
+   assert.equal(item.status,'unclear',s);assert.equal(item.quotes[0].quote.toLowerCase(),s.slice(0,-1).toLowerCase(),s);
+   assert.ok(!r.deliverables.some(i=>i.label==='Payments'),s);assert.ok(validateEvidence(r));
+ }
+});
+test('negation does not leak across prior sentence or contrastive clause',()=>{
+ for(const s of ['No payment gateway. We need a contact form.','No payment gateway, but contact form is required.','We need a website without payment gateway; add online booking.']){
+   const r=analyze(s);assert.ok(r.items.some(i=>i.label==='Payments'&&i.status==='unclear'),s);
+   assert.ok(r.deliverables.some(i=>i.label==='Contact form'||i.label==='Online booking'),s);
+ }
+});
+test('coordinated negative lists and contradictory same-item repeats are not confirmed',()=>{
+ const r=analyze('No payment gateway or online booking. Contact form needed. Payment gateway needed.');
+ assert.ok(r.items.some(i=>i.label==='Payments'&&i.status==='unclear'&&i.quotes.length===2));
+ assert.ok(r.items.some(i=>i.label==='Online booking'&&i.status==='unclear'));
+ assert.ok(r.deliverables.some(i=>i.label==='Contact form'));
+ assert.ok(!r.deliverables.some(i=>i.label==='Payments'||i.label==='Online booking'));
+ assert.ok(validateEvidence(r));
+});
+test('FastAPI is not a subjective fast requirement',()=>{
+ assert.ok(!analyze('Build a website using FastAPI.').items.some(i=>i.category==='performance'));
+});
