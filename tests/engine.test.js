@@ -44,3 +44,28 @@ test('coordinated negative lists and contradictory same-item repeats are not con
 test('FastAPI is not a subjective fast requirement',()=>{
  assert.ok(!analyze('Build a website using FastAPI.').items.some(i=>i.category==='performance'));
 });
+
+test('applied client reply remains visible in the brief even if the engine cannot interpret it',()=>{
+ const original='Need a website. Budget INR 20,000.';
+ const answer={question:'What must be demonstrated for the client to accept the finished work?',text:'Our owner will inspect the final site in person on Tuesday.'};
+ const r=analyze(original+'\n\n'+answer.text);
+ const draft=formatBrief(r,[answer]);
+ assert.ok(draft.includes('CLIENT-CONFIRMED CLARIFICATIONS (recorded by reviewer)'));
+ assert.ok(draft.includes('Reply: '+answer.text));
+ assert.ok(draft.includes('do not automatically resolve a detected gap'));
+ assert.ok(!r.deliverables.some(x=>x.text.includes(answer.text)));
+ assert.ok(draft.includes('previous reply recorded; review whether this remains unresolved'));
+});
+test('edited or withdrawn replies do not appear as recorded client evidence unless explicitly included',()=>{
+ const r=analyze('Need a website.');
+ const original=formatBrief(r,[]);
+ assert.ok(!original.includes('CLIENT-CONFIRMED CLARIFICATIONS'));
+ assert.ok(!original.includes('Some withdrawn client answer'));
+});
+test('brief preserves exact evidence for unclear and conflicting negative mentions',()=>{
+ const r=analyze('A payment gateway is required. No payment gateway.');
+ const draft=formatBrief(r);
+ assert.ok(draft.includes('“payment gateway”'));
+ assert.ok(draft.includes('“No payment gateway”'));
+ assert.ok(!r.deliverables.some(i=>i.label==='Payments'));
+});

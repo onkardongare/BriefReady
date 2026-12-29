@@ -55,6 +55,7 @@ with serve() as url, sync_playwright() as p:
     page.get_by_role("button",name="Next: work through client questions").click()
     assert page.locator("#clarify").is_visible()
     initial=page.locator("#request").input_value()
+    prior_question=page.locator("#q-text").inner_text()
     page.locator("#answer").fill("Launch by 15 January 2027")
     assert page.locator("#apply-answers").is_disabled()
     page.locator("#answer-confirmed").check()
@@ -72,6 +73,9 @@ with serve() as url, sync_playwright() as p:
     assert "Launch by 15 January 2027" in page.locator("#applied-history").inner_text()
     assert page.locator("#brief").input_value()=="Reviewed brief"
     assert page.locator("#regenerate").is_visible()
+    page.locator("#questions button").filter(has_text=prior_question).click()
+    assert page.locator("#prior-answer").is_visible()
+    assert "Launch by 15 January 2027" in page.locator("#prior-answer-text").inner_text()
     page.locator("#deliverables input").first.check()
     page.get_by_role("button", name="Copy checklist").click()
     assert "[x]" in page.evaluate("navigator.clipboard.readText()")
@@ -82,6 +86,16 @@ with serve() as url, sync_playwright() as p:
     with page.expect_download() as dl:
         page.get_by_role("button", name="Download .txt").click()
     assert dl.value.suggested_filename == "briefready-draft.txt"
+    page.locator("#regenerate").click()
+    assert "CLIENT-CONFIRMED CLARIFICATIONS" in page.locator("#brief").input_value()
+    assert "Reply: Launch by 15 January 2027" in page.locator("#brief").input_value()
+    assert "not verified" not in page.locator("#brief").input_value()
+    page.get_by_role("button",name="Withdraw reply 1").click()
+    page.locator("#applied-section").wait_for(state="hidden")
+    assert page.locator("#request").input_value()==initial
+    assert "Launch by 15 January 2027" not in page.locator("#source-text").inner_text()
+    assert "Reply: Launch by 15 January 2027" not in page.locator("#brief").input_value()
+
     page.get_by_role("button", name="Clinic appointment app").click()
     page.wait_for_function("document.querySelector('#requirements').textContent.includes('Multiple different deadline mentions')")
     assert "Reviewed brief" != page.locator("#brief").input_value()
