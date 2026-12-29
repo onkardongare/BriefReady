@@ -2,7 +2,7 @@
 
 Turn a vague client request into an evidence-backed, editable project brief. BriefReady is an interactive requirements workspace for freelancers, project teams and small businesses, built for HackTheFuture by Human AI.
 
-[Open the live web app](https://onkardongare.github.io/BriefReady/?release=0.2.1) · [Demo guide](docs/ROUND2-DEMO.md)
+[Open the live web app](https://onkardongare.github.io/BriefReady/?release=0.2.2) · [Demo guide](docs/ROUND2-DEMO.md)
 
 ## What it does
 
@@ -87,3 +87,6 @@ Tests cover common examples, verified evidence, negation, ambiguous timing and b
 ### AI assistance and ownership
 
 Implementation and tests were created with AI assistance at Onkar's request during the Round 2 build window. This is not a claim that Onkar personally wrote or tested the code. The participant should review and validate the system, explain the architecture and his genuine contribution, and disclose assistance as required by event rules. No entry is submitted automatically.
+
+### Clarification review and export (v0.2.2)
+Applied client replies are separately included as reviewer-recorded clarifications in the editable brief, even when the rule engine does not recognize a reply as a known field. They never automatically become confirmed deliverables. Recurring questions display the previously applied answer for review. An incorrect or outdated reply can be withdrawn, triggering a fresh analysis without altering the original client message. If the draft was manually edited, BriefReady keeps it and explicitly flags that the underlying analysis has changed; review it or regenerate before sharing.

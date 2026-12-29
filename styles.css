@@ -207,3 +207,10 @@ footer { text-align:center; color:var(--muted); background:#fff; border-top:1px 
   .top-inner{flex-wrap:wrap;gap:7px;padding:10px 13px}.brand small{display:none}.privacy{white-space:normal;max-width:56%;font-size:9.5px}.brand-icon{width:34px;height:34px}.brand-icon svg{width:31px;height:31px}main{padding:0 12px 34px}.hero h1{font-size:38px;letter-spacing:-1.8px}.hero p{font-size:13px}.journey{grid-template-columns:repeat(2,minmax(0,1fr))}.journey-step{padding:8px}.guide{gap:6px;padding:10px}.guide p{font-size:11px}.panel{padding:15px;border-radius:14px}.panel-head{gap:8px;margin-bottom:15px}.panel-head p{font-size:11px}.panel h2{font-size:18px}.section-chip{display:none}.empty{padding:20px 10px}.empty-preview{grid-template-columns:1fr;max-width:230px}.empty-preview-item{padding:7px 10px}.empty-preview-item small{font-size:10px}.summary{gap:5px}.summary div{padding:10px 8px;font-size:11px}.summary strong{font-size:25px}.legend{font-size:10px}.source-text{max-height:210px}.conversation{padding:13px}.conversation-actions .primary{margin-left:0}.message{max-width:100%;padding:13px}.message p{font-size:15px}.answer-review{padding:13px}.answer-review .actions{align-items:stretch;flex-direction:column}.question-sidebar{padding:10px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+/* Applied reply context and reversible evidence review. */
+.prior-answer{border:1px solid #e3cda2;background:#fff8e8;border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:#63420d}
+.prior-answer strong{display:block;font-size:12px}.prior-answer p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#prior-answer-text{font-size:13px;font-weight:650;color:var(--ink)}
+.withdraw-reply{color:var(--red);margin-left:12px}
+.reply-row:after{content:"";display:block;clear:both}

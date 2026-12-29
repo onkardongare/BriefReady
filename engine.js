@@ -119,8 +119,24 @@ export function analyze(raw) {
   const deliverables=unique.filter(i=>i.status==='confirmed'&&['scope','feature'].includes(i.category)).map(i=>({id:i.id,text:i.text,label:i.label}));
   return {source:raw,items:unique,questions,deliverables,engine:'Local evidence rules',summary:unique.filter(i=>i.status==='confirmed').length};
 }
-export function formatBrief(result) {
+// User-confirmed replies are carried separately, never promoted just because
+// a client reply was applied. The extraction engine still determines statuses.
+export function formatBrief(result, appliedReplies = []) {
   const confirmed=result.items.filter(i=>i.status==='confirmed'), unclear=result.items.filter(i=>i.status==='unclear'), missing=result.items.filter(i=>i.status==='missing');
-  return ['PROJECT BRIEF — DRAFT (review before sharing)','', 'CONFIRMED DELIVERABLES', ...result.deliverables.map(i=>'- [ ] '+i.text), ...(result.deliverables.length?[]:['- No confirmed deliverables detected; discuss scope.']),'','CONFIRMED REQUIREMENTS',...confirmed.map(i=>'- '+i.label+': '+i.text+' [source: “'+i.quotes[0].quote+'”]'),'','NEEDS CLARIFICATION',...unclear.map(i=>'- '+i.label+': '+i.text+' ('+i.why+')'),'','MISSING DECISIONS',...missing.map(i=>'- '+i.label),'','PRIORITY CLIENT QUESTIONS',...result.questions.map(q=>'- '+q.priority+' '+q.text),'','Generated locally using pattern-based evidence extraction. Review interpretation and scope before sharing.'].join('\n');
+  const sourceRefs=item=>item.quotes.length?' [source: '+item.quotes.map(q=>'“'+q.quote+'”').join(' / ')+']':'';
+  const lines=['PROJECT BRIEF — DRAFT (review before sharing)','',
+    'CONFIRMED DELIVERABLES', ...result.deliverables.map(i=>'- [ ] '+i.text), ...(result.deliverables.length?[]:['- No confirmed deliverables detected; discuss scope.']),
+    '', 'CONFIRMED REQUIREMENTS', ...confirmed.map(i=>'- '+i.label+': '+i.text+sourceRefs(i)),
+    '', 'NEEDS CLARIFICATION', ...unclear.map(i=>'- '+i.label+': '+i.text+' ('+i.why+')'+sourceRefs(i)),
+    '', 'MISSING DECISIONS', ...missing.map(i=>'- '+i.label)];
+  if(appliedReplies.length) {
+    lines.push('', 'CLIENT-CONFIRMED CLARIFICATIONS (recorded by reviewer)',
+      'These replies are separately recorded as supplied. They do not automatically resolve a detected gap or become agreed deliverables.');
+    for(const reply of appliedReplies)lines.push('- Question: '+reply.question,'  Reply: '+reply.text);
+  }
+  lines.push('', 'PRIORITY CLIENT QUESTIONS (review remaining ambiguities)',
+    ...result.questions.map(q=>'- '+q.priority+' '+q.text+(appliedReplies.some(a=>a.question===q.text)?' [previous reply recorded; review whether this remains unresolved]':'')),
+    '', 'Automated evidence-based analysis. Review interpretation and scope before sharing.');
+  return lines.join('\n');
 }
 export function validateEvidence(result) {return result.items.every(i=>i.status==='missing'?i.quotes.length===0:i.quotes.length>0&&i.quotes.every(q=>result.source.slice(q.start,q.end)===q.quote));}
