@@ -1,1 +1,1 @@
-{"name":"briefready","version":"0.2.1","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js","start":"python3 -m http.server 4173"},"description":"Local-first requirements review and guided client clarification"}
+{"name":"briefready","version":"0.2.2","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js","start":"python3 -m http.server 4173"},"description":"Local-first requirements review and guided client clarification"}
